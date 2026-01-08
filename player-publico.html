@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🍿 CINE VIP - AO VIVO</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            background: linear-gradient(135deg, #000, #1a1a1a); 
+            color: white; 
+            font-family: 'Arial', sans-serif; 
+            padding: 20px; 
+            min-height: 100vh;
+        }
+        
+        /* MARCA D'ÁGUA TV BINGO */
+        .marca-dagua {
+            position: fixed;
+            top: 50px;
+            left: 50px;
+            z-index: 1000;
+            font-size: 32px;
+            font-weight: bold;
+            letter-spacing: 3px;
+            pointer-events: none;
+        }
+        
+        .marca-dagua-tv {
+            color: #e50914;
+            display: inline;
+        }
+        
+        .marca-dagua-bingo {
+            color: white;
+            display: inline;
+            margin-left: 5px;
+        }
+        
+        h2 { 
+            text-align: center; 
+            color: #00ff00; 
+            margin: 30px 0; 
+            font-size: 2.5em; 
+            text-shadow: 2px 2px 10px rgba(0,255,0,0.8);
+        }
+        .grade { 
+            display: grid; 
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); 
+            gap: 25px; 
+            max-width: 1400px; 
+            margin: 0 auto;
+        }
+        .card { 
+            background: linear-gradient(135deg, #111, #222); 
+            border-radius: 20px; 
+            overflow: hidden; 
+            border: 3px solid #e50914; 
+            cursor: pointer;
+            transition: all 0.4s;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        .card:hover { 
+            transform: translateY(-5px); 
+            border-color: #ff4444; 
+        }
+        .titulo-container { 
+            padding: 20px; 
+            background: linear-gradient(135deg, #e50914, #b20710); 
+            text-align: center;
+        }
+        .titulo-texto { 
+            font-weight: bold; 
+            font-size: 18px; 
+        }
+        .video-box { 
+            height: 220px; 
+            background: #000; 
+            position: relative; 
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        /* MARCA D'ÁGUA DENTRO DO VÍDEO */
+        .marca-dagua-video {
+            position: absolute;
+            top: 35px;
+            left: 35px;
+            z-index: 9999;
+            font-size: 20px;
+            font-weight: bold;
+            letter-spacing: 2px;
+            pointer-events: none;
+            opacity: 0.8;
+        }
+        
+        video:fullscreen ~ .marca-dagua-video,
+        video:-webkit-full-screen ~ .marca-dagua-video {
+            position: fixed !important;
+            top: 30px !important;
+            left: 30px !important;
+            font-size: 28px !important;
+            z-index: 999999999 !important;
+            display: block !important;
+        }
+        
+        .marca-dagua-video-tv {
+            color: #e50914;
+            display: inline;
+        }
+        
+        .marca-dagua-video-bingo {
+            color: white;
+            display: inline;
+            margin-left: 3px;
+        }
+        
+        /* BOTÃO PLAY/PAUSE ESTILO YOUTUBE */
+        .btn-play-pause {
+            position: absolute;
+            width: 80px;
+            height: 80px;
+            background: transparent;
+            border: none;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 5;
+            transition: all 0.3s ease;
+            color: white;
+            font-size: 48px;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            text-shadow: 2px 2px 8px rgba(0,0,0,0.8);
+        }
+        
+        .btn-play-pause:hover {
+            transform: translate(-50%, -50%) scale(1.15);
+            filter: drop-shadow(0 0 10px rgba(255,255,255,0.3));
+        }
+        
+        .btn-play-pause.hide {
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        /* ESTILO FULLSCREEN */
+        video:fullscreen,
+        .video-box:-webkit-full-screen video {
+            width: 100% !important;
+            height: 100% !important;
+        }
+        
+        .btn-fullscreen:fullscreen,
+        .btn-play-pause:fullscreen {
+            position: fixed;
+        }
+        
+        /* REMOVE A BARRA DE PROGRESSO */
+        video::-webkit-media-controls-timeline,
+        video::-moz-range-track {
+            display: none;
+        }
+        
+        /* ESTILO CUSTOMIZADO DO VIDEO */
+        video {
+            width: 100%; 
+            height: 100%; 
+            object-fit: cover; 
+            display: block;
+        }
+        
+        /* BOTÃO SUPER DISCRETO NA PARTE INFERIOR */
+        .btn-fullscreen {
+            position: absolute;
+            bottom: 8px;
+            right: 8px;
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+            color: white;
+            border: 1px solid rgba(255,255,255,0.2);
+            padding: 6px 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            cursor: pointer;
+            opacity: 0;
+            transition: all 0.3s ease;
+            z-index: 10;
+        }
+        .video-box:hover .btn-fullscreen {
+            opacity: 1;
+        }
+        .btn-fullscreen:hover {
+            background: rgba(255,255,255,0.2);
+            border-color: rgba(255,255,255,0.4);
+        }
+        .controles { 
+            padding: 12px 20px; 
+            text-align: center; 
+            background: rgba(0,0,0,0.5);
+            font-size: 13px;
+        }
+        .status-videos {
+            text-align: center;
+            padding: 20px;
+            background: rgba(229,9,20,0.2);
+            border-radius: 15px;
+            margin: 20px auto;
+            max-width: 600px;
+            border: 2px solid #e50914;
+            display: none;
+        }
+        .header-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            max-width: 1400px;
+            margin-left: auto;
+            margin-right: auto;
+            padding-left: 40px;
+            padding-top: 20px;
+        }
+        .logo {
+            font-size: 28px;
+            font-weight: bold;
+            letter-spacing: 2px;
+            margin-left: 60px;
+            margin-bottom: 40px;
+        }
+        .logo-tv {
+            color: #e50914;
+        }
+        .logo-bingo {
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <!-- MARCA D'ÁGUA TV BINGO -->
+    <div class="marca-dagua">
+        <span class="marca-dagua-tv">TV</span><span class="marca-dagua-bingo">BINGO</span>
+    </div>
+
+
+    <h2>👑 ASSINANTE PREMIUM</h2>
+    <div class="status-videos" id="statusVideos">🔄 Carregando...</div>
+    <div class="grade" id="gradeVideos"></div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyCXTQ932v0Amnbtha01BzFsUfUZKnwYQIA",
+            authDomain: "chofer-522be.firebaseapp.com",
+            databaseURL: "https://chofer-522be-default-rtdb.firebaseio.com",
+            projectId: "chofer-522be",
+            storageBucket: "chofer-522be.firebasestorage.app"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        // **PLAY/PAUSE ESTILO YOUTUBE**
+        function togglePlay(canalId) {
+            const video = document.getElementById('video-' + canalId);
+            const btn = document.getElementById('btn-' + canalId);
+            const icon = document.getElementById('icon-' + canalId);
+            
+            if (video.paused) {
+                video.play();
+                icon.textContent = '⏸';
+                btn.classList.remove('hide');
+                hidePlayButtonAfterDelay(canalId);
+            } else {
+                video.pause();
+                icon.textContent = '▶';
+                btn.classList.remove('hide');
+            }
+        }
+        
+        // **FUNÇÃO PARA ESCONDER BOTÃO COM DELAY**
+        function hidePlayButtonAfterDelay(canalId) {
+            const video = document.getElementById('video-' + canalId);
+            const btn = document.getElementById('btn-' + canalId);
+            
+            if (video._hideTimeout) {
+                clearTimeout(video._hideTimeout);
+            }
+            
+            video._hideTimeout = setTimeout(() => {
+                if (!video.paused) {
+                    btn.classList.add('hide');
+                }
+            }, 2000);
+        }
+        
+        // **MOSTRA/ESCONDE BOTÃO DURANTE REPRODUÇÃO**
+        function setupVideoControls(canalId) {
+            const video = document.getElementById('video-' + canalId);
+            const btn = document.getElementById('btn-' + canalId);
+            const icon = document.getElementById('icon-' + canalId);
+            const videoBox = video.parentElement;
+            
+            // Quando começa a reproduzir, esconde o botão após 2s
+            video.addEventListener('play', () => {
+                icon.textContent = '⏸';
+                hidePlayButtonAfterDelay(canalId);
+            });
+            
+            // Quando pausa, mostra o botão sempre
+            video.addEventListener('pause', () => {
+                icon.textContent = '▶';
+                btn.classList.remove('hide');
+                if (video._hideTimeout) {
+                    clearTimeout(video._hideTimeout);
+                }
+            });
+            
+            // Mostra botão ao passar mouse ou clicar
+            videoBox.addEventListener('mousemove', () => {
+                if (!video.paused) {
+                    btn.classList.remove('hide');
+                    if (video._hideTimeout) {
+                        clearTimeout(video._hideTimeout);
+                    }
+                    hidePlayButtonAfterDelay(canalId);
+                }
+            });
+            
+            // Mostra botão ao clicar no vídeo
+            video.addEventListener('click', () => {
+                btn.classList.remove('hide');
+            });
+        }
+
+        // **TELA CHEIA QUE FUNCIONA 100%**
+        function irTelaCheia(canalId) {
+            const video = document.getElementById('video-' + canalId);
+            const videoBox = video.parentElement;
+            
+            // Ativa som
+            video.muted = false;
+            video.play();
+            
+            // TELA CHEIA SIMPLES E DIRETA
+            if (videoBox.requestFullscreen) {
+                videoBox.requestFullscreen().catch(() => {
+                    if (video.requestFullscreen) {
+                        video.requestFullscreen();
+                    }
+                });
+            } else if (videoBox.webkitRequestFullscreen) {
+                videoBox.webkitRequestFullscreen();
+            } else if (videoBox.mozRequestFullScreen) {
+                videoBox.mozRequestFullScreen();
+            } else if (videoBox.msRequestFullscreen) {
+                videoBox.msRequestFullscreen();
+            } else if (video.webkitSupportsFullscreen) {
+                video.webkitEnterFullscreen();
+            }
+        }
+
+        // **CARREGA VÍDEOS**
+        database.ref('transmissao').on('value', (snapshot) => {
+            const grade = document.getElementById('gradeVideos');
+            const status = document.getElementById('statusVideos');
+            const agora = Date.now();
+            let videosAtivos = 0;
+
+            grade.innerHTML = '';
+
+            snapshot.forEach((child) => {
+                const d = child.val();
+                const canalId = child.key;
+
+                if (agora < d.expira) {
+                    videosAtivos++;
+                    
+                    // Usa o título completo que você colocar no monitor
+                    let nomeConteudo = d.titulo || `Canal ${canalId}`;
+
+                    const card = document.createElement('div');
+                    card.className = 'card';
+                    card.innerHTML = `
+                        <div class="titulo-container">
+                            <div class="titulo-texto">${nomeConteudo}</div>
+                        </div>
+                        <div class="video-box">
+                            <video id="video-${canalId}" 
+                                   preload="metadata"
+                                   style="width:100%; height:100%; object-fit:cover;">
+                                <source src="${d.videoUrl}" type="video/mp4">
+                            </video>
+                            <div class="marca-dagua-video">
+                                <span class="marca-dagua-video-tv">TV</span><span class="marca-dagua-video-bingo">BINGO</span>
+                            </div>
+                            <button class="btn-play-pause" id="btn-${canalId}" onclick="togglePlay('${canalId}'); event.stopPropagation();" title="Play/Pause">
+                                <span id="icon-${canalId}">▶</span>
+                            </button>
+                            <button class="btn-fullscreen" onclick="irTelaCheia('${canalId}'); return false;" title="Tela Cheia">
+                                ⛶
+                            </button>
+                        </div>
+                        <div class="controles">
+                            <small>Canal ${canalId}</small>
+                        </div>
+                    `;
+                    grade.appendChild(card);
+                    setupVideoControls(canalId);
+                }
+            });
+
+            if (videosAtivos > 0) {
+                status.innerHTML = `✅ ${videosAtivos} CANAIS AO VIVO`;
+                status.style.background = 'rgba(0,255,0,0.2)';
+            } else {
+                status.innerHTML = '📴 SEM PROGRAMAÇÃO';
+                status.style.background = 'rgba(255,68,68,0.2)';
+            }
+        });
+    </script>
+</body>
+</html>
